@@ -22,7 +22,8 @@
     "build:auth": "node scripts/build-auth.mjs",
     "dist:mac": "npm run models && npm run build:auth && electron-builder --mac",
     "dist:win": "npm run models && electron-builder --win",
-    "dist:linux": "npm run models && electron-builder --linux"
+    "dist:linux": "npm run models && electron-builder --linux",
+    "prestart:mac": "node node_modules/electron/install.js"
   },
   "dependencies": {
     "koffi": "3.3.4",
