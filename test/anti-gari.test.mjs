@@ -32,6 +32,15 @@ test('native matching without permission prompts or keyboard access', { skip: pr
   }
   check({}, [...variants, 'شِــی.ر.ی.ن.ی', 'شیییرییینی', 'advdkd', 'كيف', 'BOOK', 'boook', 'شیرینی بده'],
     ['شیرین', 'شیرنی', 'bok', 'sho', 'shirini', 'book'.slice(0, 3)]);
+  // The native test driver sends one character per event, including Backspace.
+  check({}, [
+    'شیرین\bنی', 'شیرین\x7fنی', 'شیرخط\b\bینی', 'شیر \bینی', 'شیر.\bینی',
+    'شیر\u200c\bینی', 'شیرر\bینی', 'advdx\bkd', 'boox\bk',
+    'شیر' + 'x'.repeat(64) + '\b'.repeat(64) + 'ینی',
+  ], [
+    'شیرین\bی', 'شیرین\b\bنی', 'شیر\t\bینی', 'شیر\bینی', 'boo\bk',
+    'شیر' + 'x'.repeat(65) + '\b'.repeat(65) + 'ینی',
+  ]);
   check({ words: ['پدر'] }, ['پدر', 'mnv'], ['nv']);
   check({ words: ['گربه'] }, ["'vfi", 'گربه'], ['vfi']);
   check({ typo: true, finglish: true }, ['shirini', 'sheerini', 'شیرنی', 'شیبینی', 'شیرزینی'], ['شیرین', 'شین']);

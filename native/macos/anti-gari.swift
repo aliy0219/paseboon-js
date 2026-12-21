@@ -60,6 +60,10 @@ struct Pattern {
 struct Matcher {
     let config: Config
     var patterns: [Pattern] = []
+    // A snapshot stores only pattern positions. Ignored separators also take
+    // one undo step so deleting a space never removes the preceding letter.
+    private var undo: [[Set<Position>]] = []
+    private let undoLimit = 64
     init(_ cfg: Config) {
         config = cfg
         var variants = Set<String>()
@@ -90,9 +94,31 @@ struct Matcher {
         (config.punctuation && CharacterSet.punctuationCharacters.contains(c))
     }
     mutating func reset() {
+        undo.removeAll(keepingCapacity: true)
         for i in patterns.indices { patterns[i].active.removeAll() }
     }
-    mutating func feed(_ text: String) -> Bool {
+    mutating func key(_ text: String, backspace: Bool, modified: Bool = false) -> Bool {
+        if backspace {
+            guard !modified, let previous = undo.popLast() else {
+                reset()
+                return false
+            }
+            for i in patterns.indices { patterns[i].active = previous[i] }
+            return false
+        }
+        guard !text.isEmpty, !text.unicodeScalars.contains(where: {
+            $0.value < 32 || $0.value == 127 || (0xf700...0xf8ff).contains($0.value)
+        }) else { reset(); return false }
+
+        for character in text {
+            if undo.count == undoLimit { undo.removeFirst() }
+            undo.append(patterns.map(\.active))
+            if advance(String(character)) { return true }
+        }
+        return false
+    }
+
+    private mutating func advance(_ text: String) -> Bool {
         for c in normalized(text) {
             let skip = ignored(c)
             for i in patterns.indices {
@@ -116,7 +142,10 @@ var matcher = Matcher(config)
 if CommandLine.arguments.contains("--test") {
     while let sample = readLine() {
         matcher.reset()
-        send(matcher.feed(sample) ? "match" : "none")
+        let matched = sample.unicodeScalars.contains { character in
+            matcher.key(String(character), backspace: character == "\u{8}" || character == "\u{7f}")
+        }
+        send(matched ? "match" : "none")
     }
     exit(0)
 }
@@ -136,14 +165,15 @@ tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .tailAppendEventTap, opt
         }
         let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier
         guard type == .keyDown, let app = pid, app != parent, !IsSecureEventInputEnabled(),
-              event.flags.intersection([.maskCommand, .maskControl]).isEmpty,
-              let text = NSEvent(cgEvent: event)?.characters, !text.isEmpty,
-              !text.unicodeScalars.contains(where: { $0.value < 32 || $0.value == 127 || (0xf700...0xf8ff).contains($0.value) })
+              event.flags.intersection([.maskCommand, .maskControl]).isEmpty
         else { matcher.reset(); return nil }
         if app != lastApp || event.timestamp &- lastTime > 5_000_000_000 { matcher.reset() }
         lastTime = event.timestamp
         lastApp = app
-        if matcher.feed(text) { send("match") }
+        let backspace = event.getIntegerValueField(.keyboardEventKeycode) == Int64(kVK_Delete)
+        let modified = !event.flags.intersection([.maskAlternate, .maskSecondaryFn, .maskShift]).isEmpty
+        let text = backspace ? "" : (NSEvent(cgEvent: event)?.characters ?? "")
+        if matcher.key(text, backspace: backspace, modified: modified) { send("match") }
         return nil
     }, userInfo: nil)
 guard let port = tap else { exit(4) }

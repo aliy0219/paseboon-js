@@ -9,6 +9,7 @@ Versions follow [Semantic Versioning](https://semver.org/). Each release is a gi
   in another app. Enable it in Settings and enter up to 32 keywords, one per line.
 - Persian and Arabic letter normalization, spacing and punctuation options,
   repeated letters, Persian/US keyboard swaps, and optional Finglish and typo matching.
+- Plain Backspace restores partial keyword matches after typing corrections.
 - Choose a camera photo, a main-display screenshot, both, or neither per match.
   Both options default to off. With neither selected the Mac locks immediately.
   The lock waits up to 2.5 seconds for capture. Security images share a local

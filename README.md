@@ -57,8 +57,9 @@ and check for **Armed**. Use only with the consent of everyone using the Mac.
   Short triggers and loose rules can cause unexpected locks.
 - A listen-only Swift helper checks key events outside Paseboon. It sends
   only readiness and matches to Electron. It skips secure input and resets
-  partial matches on clicks, shortcuts, editing keys, app changes or a gap
-  over five seconds. Paste and composed input may not produce matching events.
+  partial matches on clicks, shortcuts, cursor movement, app changes or a gap
+  over five seconds. Plain Backspace undoes up to 64 recent character steps,
+  including ignored spaces. Only matcher positions are retained in memory. Paste and composed input may not produce matching events.
   Configured words are stored in the private settings file. No keystroke log.
 - By default a match locks immediately. Choose a main-display screenshot,
   a camera photo, or both independently. Both options start unchecked, including
