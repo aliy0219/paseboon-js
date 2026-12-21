@@ -72,6 +72,26 @@
     </form>
   </section>
 
+  <section id="anti" hidden>
+    <h2>Anti Gari</h2>
+    <p id="anti-status" class="status" aria-live="polite"></p>
+    <p class="muted">Monitor typing in other apps. On a match, take one primary-screen screenshot and one camera photo, then request a lock after waiting up to 2.5 seconds even if capture fails. Images stay on this Mac under Security images.</p>
+    <p class="muted small">Requires Input Monitoring, Camera and Screen Recording in System Settings → Privacy &amp; Security. Use only with everyone’s consent. Pausing face checks leaves Anti Gari on.</p>
+    <label class="check block"><input type="checkbox" id="anti-enabled"> Enable Anti Gari</label>
+    <label for="anti-words">Keywords, one per line</label>
+    <textarea id="anti-words" rows="4" dir="auto" placeholder="شیرینی" spellcheck="false" autocomplete="off"></textarea>
+    <p class="muted small">Matches inside longer words. Persian and Arabic letter variants, half-spaces and vowel marks are handled automatically.</p>
+    <label class="check block"><input type="checkbox" id="anti-spaces"> Ignore spaces</label>
+    <label class="check block"><input type="checkbox" id="anti-punctuation"> Ignore punctuation</label>
+    <label class="check block"><input type="checkbox" id="anti-repeats"> Allow extra repeated letters</label>
+    <label class="check block"><input type="checkbox" id="anti-layout"> Match Persian / US keyboard swaps</label>
+    <label class="check block"><input type="checkbox" id="anti-finglish"> Try common Finglish spellings</label>
+    <label class="check block"><input type="checkbox" id="anti-typo"> Allow one internal typo (5+ characters)</label>
+    <p class="muted small">Short keywords and loose matching can cause unintended locks.</p>
+    <button id="anti-save" type="button">Save Anti Gari</button>
+    <p id="anti-result" class="result" aria-live="polite"></p>
+  </section>
+
   <section id="usb">
     <h2>USB guard</h2>
     <label class="check block"><input id="usb-guard" type="checkbox"> Lock when an untrusted USB device is plugged in</label>
@@ -92,7 +112,7 @@
     <ul id="usb-events" class="list"></ul>
     <div class="row"><button id="usb-events-clear" type="button" class="secondary">Clear list</button></div>
 
-    <h3>Intruder photos</h3>
+    <h3>Security images</h3>
     <p id="photo-count" class="muted"></p>
     <div class="row">
       <button id="photos-open" type="button" class="secondary">Open folder</button>
@@ -109,7 +129,7 @@
       <button id="test-lock" type="button" class="danger">Test lock…</button>
     </div>
     <p id="lock-result" class="result" aria-live="polite"></p>
-    <p class="muted small">Camera frames stay in memory. Nothing is sent over the network: the app blocks all network requests. Log: <span id="log"></span></p>
+    <p class="muted small">Face checks stay in memory. Enabled incident captures are saved locally. Nothing is sent over the network: the app blocks all network requests. Log: <span id="log"></span></p>
   </section>
 
   <script src="settings.js"></script>

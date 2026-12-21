@@ -67,3 +67,15 @@ label.check.block { display: flex; margin: 0 0 8px; }
 .list button { padding: 3px 10px; font-size: 12px; }
 .tag { font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border); color: var(--muted); }
 .tag.bad { color: var(--bad); border-color: var(--bad); }
+#anti-words {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+  padding: 8px;
+  resize: vertical;
+  font: inherit;
+  background: var(--bg);
+  color: inherit;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}

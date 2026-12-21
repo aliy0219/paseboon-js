@@ -19,6 +19,8 @@ if (process.platform !== 'darwin') {
 }
 mkdirSync(path.dirname(OUT), { recursive: true });
 execFileSync('swiftc', ['-O', '-o', OUT, SRC], { stdio: 'inherit' });
+const guard = path.join(path.dirname(OUT), 'anti-gari');
+execFileSync('swiftc', ['-O', '-o', guard, path.join(path.dirname(SRC), 'anti-gari.swift')], { stdio: 'inherit' });
 const check = (() => {
   try {
     return execFileSync(OUT, ['--check'], { encoding: 'utf8' }).trim(); // never prompts

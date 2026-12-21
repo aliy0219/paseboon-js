@@ -13,7 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-  BrowserWindow, Menu, Notification, Tray, app, dialog, ipcMain, net, powerMonitor, shell,
+  BrowserWindow, Menu, Notification, Tray, app, dialog, ipcMain, net, powerMonitor, shell, systemPreferences,
 } from 'electron';
 
 import { Agent, summarize } from '../core/agent.js';
@@ -34,7 +34,8 @@ import {
 } from '../usb/trusted.js';
 import { CheckSession, FaceEngine } from '../vision/engine.js';
 import { bestMatch } from '../vision/sface.js';
-import { cameraWindowIds, capture } from './camera.js';
+import { cameraWindowIds, capture, ensureCameraPermission } from './camera.js';
+import { AntiGari, captureAndLock } from './anti-gari.js';
 import { trayIcon } from './icon.js';
 import { protectRoutes } from './protect.js';
 import { installSecurity } from './security.js';
@@ -95,7 +96,7 @@ let gate = null;
 
 // ── helpers ──────────────────────────────────────────────────────────────
 function policyPart(s) {
-  const { matchThreshold, detectionScore, cameraDeviceId, usbGuard, usbPhoto, ...rest } = s;
+  const { matchThreshold, detectionScore, cameraDeviceId, usbGuard, usbPhoto, antiGari, ...rest } = s;
   return rest;
 }
 
@@ -126,7 +127,10 @@ function publicState() {
   return {
     status: statusText(),
     paused: Boolean(state.agent?.paused),
-    settings: state.settings,
+    settings: gate?.unlocked ? state.settings : { ...state.settings, antiGari: undefined },
+    antiGariStatus: antiGari.status,
+    captureAccess: process.platform === 'darwin'
+      ? ['camera', 'screen'].filter(k => systemPreferences.getMediaAccessStatus(k) !== 'granted') : [],
     defaults: SETTINGS_DEFAULTS,
     warnings: state.warnings,
     enrolled: state.templates ? state.templates.length : 0,
@@ -385,6 +389,54 @@ function takeIntruderPhoto(devices) {
   return photos.takePhoto({ deviceKeys: devices.map(deviceKey), dir: PHOTOS_DIR, grab: grabPhotoFrame, log });
 }
 
+const antiGari = new AntiGari({
+  helper: path.join(path.dirname(authHelperPath()), 'anti-gari'),
+  changed(status) {
+    log.info(`Anti Gari: ${status}`);
+    if (status.includes('Allow') || status.includes('unavailable') || status.includes('failed')) {
+      notify('Anti Gari: ' + status);
+    }
+    broadcast();
+  },
+  async respond() {
+    if (state.eventLocked || await state.lockPlatform.isLocked()) {
+      log.info('Anti Gari: skipped because the screen is locked');
+      return;
+    }
+    log.info('Anti Gari: match, requesting captures and lock');
+    const now = new Date();
+    await captureAndLock({
+      timeout: photos.PRE_LOCK_MAX_SECONDS * 1000,
+      camera: () => {
+        if (systemPreferences.getMediaAccessStatus('camera') !== 'granted') throw new Error('Camera permission required');
+        return photos.takePhoto({ deviceKeys: ['anti-gari-camera'], dir: PHOTOS_DIR, now, grab: grabPhotoFrame, log });
+      },
+      screen: () => photos.takeScreenshot({ dir: PHOTOS_DIR, now, log }),
+      lock: async () => {
+        await state.agent.lock();
+        state.agent.policy.lockAttempted(performance.now() / 1000);
+      },
+      report: async ([camera, screen]) => {
+        const failed = [camera, screen].map((r, i) => r.status === 'rejected' ? ['camera', 'screen'][i] : null).filter(Boolean);
+        if (failed.length) notify('Anti Gari could not capture: ' + failed.join(', '));
+        await refreshPhotoCount();
+        broadcast();
+      },
+    });
+  },
+});
+
+function applyAntiGari() {
+  if (process.platform !== 'darwin') return;
+  if (!state.settings.antiGari.enabled) return antiGari.stop();
+  if (state.pythonAppFound) return antiGari.stop('Inactive while Python Paseboon is installed');
+  if (state.eventLocked) return antiGari.stop('Screen locked');
+  try {
+    log.info('Anti Gari: Electron Input Monitoring access=' + state.platform.hasInputAccess());
+  } catch { log.warn('Anti Gari: could not check Electron Input Monitoring'); }
+  antiGari.start(state.settings.antiGari);
+}
+
 function applyUsb() {
   const want = state.settings.usbGuard && !state.pythonAppFound;
   if (state.usb.response) state.usb.response.photo = state.settings.usbPhoto ? takeIntruderPhoto : null;
@@ -493,7 +545,7 @@ async function deleteAllPhotos() {
   if (!count) return { deleted: 0 };
   const { response } = await dialog.showMessageBox({
     type: 'warning', buttons: ['Cancel', 'Delete all'], defaultId: 0, cancelId: 0,
-    message: `Delete all ${count} intruder photos?`, detail: 'This cannot be undone.',
+    message: `Delete all ${count} security images, including Anti Gari screenshots?`, detail: 'This cannot be undone.',
   });
   if (response !== 1) return { cancelled: true };
   const deleted = await photos.deleteAll(PHOTOS_DIR);
@@ -543,12 +595,15 @@ async function setLoginItem(enabled) {
 function refreshTray() {
   if (!tray) return;
   const paused = Boolean(state.agent?.paused);
+  if (process.platform === 'darwin') tray.setTitle(state.settings.antiGari.enabled
+    ? (antiGari.status === 'Armed' ? '●' : '!') : '');
   tray.setImage(trayIcon({ paused }));
   tray.setToolTip(`Paseboon JS — ${statusText()}`);
   const canWatch = Boolean(state.templates) && !state.busy;
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: statusText(), enabled: false },
     ...(state.warnings.length ? [{ label: `⚠ ${state.warnings.at(-1).slice(0, 70)}`, enabled: false }] : []),
+    ...(process.platform === 'darwin' ? [{ label: 'Anti Gari: ' + antiGari.status, enabled: false }] : []),
     { label: usbStatusText(), enabled: false },
     { type: 'separator' },
     {
@@ -645,8 +700,20 @@ function installIpc() {
     const saved = await saveSettings(SETTINGS_FILE, { ...state.settings, ...partial });
     state.warnings = state.warnings.filter((w) => !w.startsWith('Settings file') && !w.startsWith('Could not read settings'));
     applySettings(saved);
+    if (Object.hasOwn(partial, 'antiGari') && process.platform === 'darwin') {
+      if (saved.antiGari.enabled && !state.pythonAppFound) {
+        try {
+          if (!state.platform.hasInputAccess()) state.platform.requestInputAccess();
+          await ensureCameraPermission();
+          if (systemPreferences.getMediaAccessStatus('screen') === 'not-determined') {
+            state.platform.requestScreenAccess();
+          }
+        } catch { notify('Check Anti Gari capture permissions in System Settings.'); }
+      }
+      applyAntiGari();
+    }
     applyUsb();
-    log.info(`settings saved: ${JSON.stringify(policyPart(saved))} usbGuard=${saved.usbGuard} usbPhoto=${saved.usbPhoto}`);
+    log.info(`settings saved: ${JSON.stringify(policyPart(saved))} usbGuard=${saved.usbGuard} usbPhoto=${saved.usbPhoto} antiGari=${saved.antiGari.enabled}`);
     broadcast();
     return { ok: true };
   };
@@ -703,7 +770,8 @@ async function smoke() {
   report.jpegBytes = (await photos.encodeJpeg({ width: 64, height: 48, data: new Uint8Array(64 * 48 * 3) })).length;
   report.modelsDir = modelsDir();
   report.authHelper = authenticator.name;
-  report.authHelperPresent = process.platform !== 'darwin' || existsSync(authHelperPath());
+  report.authHelperPresent = process.platform !== 'darwin' ||
+    (existsSync(authHelperPath()) && existsSync(antiGari.helper));
   report.authCheck = await authenticator.check(); // never prompts
   console.log(`SMOKE ${JSON.stringify(report)}`);
   app.exit(report.networkBlocked && report.facesOnBlank === 0 && report.jpegBytes > 0 && report.authHelperPresent ? 0 : 1);
@@ -759,8 +827,13 @@ if (!SMOKE && !app.requestSingleInstanceLock()) {
     state.platform = await createPlatform({
       idleSeconds: () => powerMonitor.getSystemIdleTime(), notify, log,
     });
-    powerMonitor.on('lock-screen', () => { state.eventLocked = true; });
-    powerMonitor.on('unlock-screen', () => { state.eventLocked = false; });
+    powerMonitor.on('lock-screen', () => {
+      state.eventLocked = true;
+      gate.endSession();
+      if (state.settings.antiGari.enabled) antiGari.stop('Screen locked');
+      broadcast();
+    });
+    powerMonitor.on('unlock-screen', () => { state.eventLocked = false; applyAntiGari(); });
     await reloadTemplates();
 
     if (SMOKE) {
@@ -773,6 +846,8 @@ if (!SMOKE && !app.requestSingleInstanceLock()) {
     await startAgent();
     await refreshPhotoCount();
     applyUsb();
+    app.once('quit', () => antiGari.child?.kill());
+    applyAntiGari();
     tray = new Tray(trayIcon({ paused: state.agent.paused }));
     refreshTray();
     if (!state.templates) openSettingsGuarded();

@@ -1,22 +1,22 @@
 # Paseboon JS
 
-Electron 45 · Node ≥ 22 · version 0.1.0 · see [CHANGELOG.md](CHANGELOG.md) · sister
+Electron 45 · Node ≥ 22 · version 0.3.0 · see [CHANGELOG.md](CHANGELOG.md) · sister
 project: `../../python/paseboon`.
 
-**Features:** face-aware auto-lock (`presence` / `owner` modes) · "is it you?" checks
+**Features:** Anti Gari keyword lock (macOS) · face-aware auto-lock (`presence` / `owner` modes) · "is it you?" checks
 while typing · tray app with settings · USB guard with a trusted list · opt-in intruder
 photo · start at login · builds for macOS, Windows and Linux (via CI).
 
 | | macOS (arm64) | Linux (x64) | Windows (x64) |
 |---|---|---|---|
 | Build + installer | built locally and in CI | built in CI | built in CI |
-| Test suite (123 tests, incl. face parity with Python, cosine 1.00000) | passes locally and in CI | passes in CI | passes in CI |
+| Test suite (incl. face parity with Python, cosine 1.00000) | passes locally and in CI | passes in CI | passes in CI |
 | Packaged app starts, loads models, blocks network (smoke test) | passes locally and in CI | passes in CI (under xvfb) | passes in CI |
 | Camera, face check, real lock, USB plug-in on a real machine | not verified yet | not run | not run |
 
 Installers for every OS are attached to each [GitHub Release](https://github.com/aliy0219/paseboon-js/releases).
 
-**Quick start:** `npm ci && npm run models && npm test && npm start`.
+**Quick start:** `npm ci && npm run models && npm run build:auth && npm test && npm start`.
 
 An Electron rewrite of the Python **paseboon**. It locks your computer when you walk
 away, and when someone else sits down. It runs as a tray/menu-bar app with a settings
@@ -38,6 +38,36 @@ someone typing ─► every 120 s: is it you? ─► not you twice ─► OS loc
 
 Both modes need **Enroll face**. Your face is stored as 128 numbers per sample in
 `face_templates.json` (mode 0600), never as a photo.
+
+## Anti Gari (macOS, off by default)
+
+For development on macOS, run `npm run build:auth` and then `npm run start:mac`.
+This launches Electron through macOS so Input Monitoring is associated with
+the app. Quit the previous instance first. The packaged app includes both helpers.
+In Settings → Anti Gari, enter up to 32 keywords, one per line, enable the
+guard and save. Allow Input Monitoring, Camera and Screen Recording under
+System Settings → Privacy & Security. Restart if macOS asks, then save again
+and check for **Armed**. Use only with the consent of everyone using the Mac.
+
+- Matches as soon as the keyword appears, including inside longer words.
+  For example, شیرینی matches شی رینی, شیر‌ینی, شيريني and advdkd by default.
+  The Persian/US layout mapping covers common unshifted letter keys.
+  Optional Finglish uses approximate transliteration. The typo option allows
+  one internal insertion, deletion or substitution for words of 5+ characters.
+  Short triggers and loose rules can cause unexpected locks.
+- A listen-only Swift helper checks key events outside Paseboon. It sends
+  only readiness and matches to Electron. It skips secure input and resets
+  partial matches on clicks, shortcuts, editing keys, app changes or a gap
+  over five seconds. Paste and composed input may not produce matching events.
+  Configured words are stored in the private settings file. No keystroke log.
+- A match requests one primary-display screenshot and one camera photo in
+  parallel. The lock waits at most 2.5 seconds for capture. Missing permissions,
+  a busy camera or a slow display can leave an incomplete pair. Screenshots
+  may contain sensitive text. Settings → Security images opens or clears the
+  shared local folder (newest 50 JPEGs across all guards).
+- Anti Gari has its own menu-bar indicator and runs independently of face
+  checks. Disable it in its own settings. Screen locking stops the helper and
+  unlocking restarts it. The Python watcher conflict also disables it.
 
 ## USB guard and intruder photo (both off by default)
 
@@ -131,9 +161,9 @@ Ubuntu runners, then smoke-tests each packaged app.
 
 | OS | command | output |
 |---|---|---|
-| macOS (Apple silicon) | `npm run dist:mac` | `dist/Paseboon JS-0.1.0-arm64.dmg`, `.zip` |
-| Windows x64 | `npm run dist:win` | `dist/Paseboon JS Setup 0.1.0.exe` |
-| Linux x64 | `npm run dist:linux` | `dist/Paseboon JS-0.1.0.AppImage`, `paseboon-js_0.1.0_amd64.deb` |
+| macOS (Apple silicon) | `npm run dist:mac` | `dist/Paseboon JS-0.3.0-arm64.dmg`, `.zip` |
+| Windows x64 | `npm run dist:win` | `dist/Paseboon JS Setup 0.3.0.exe` |
+| Linux x64 | `npm run dist:linux` | `dist/Paseboon JS-0.3.0.AppImage`, `paseboon-js_0.3.0_amd64.deb` |
 
 The smoke test loads models and native modules, checks that network requests are
 blocked, and exits. It never opens the camera or locks the screen:
@@ -152,7 +182,7 @@ blocked, and exits. It never opens the camera or locks the screen:
 
 Use the CI matrix (or build on each OS).
 
-Built and verified locally (macOS 27.2.1, arm64):
+Historical build checks for 0.1.0 (macOS 27.2.1, arm64):
 - `dist/Paseboon JS-0.1.0-arm64.dmg`: 169 MB, `hdiutil verify` VALID
 - `dist/Paseboon JS-0.1.0-arm64-mac.zip`: 165 MB
 - The `.app` is 341 MB. Ad-hoc signature, hardened runtime with camera +
@@ -177,8 +207,7 @@ Built and verified locally (macOS 27.2.1, arm64):
   with `MediaStreamTrackProcessor`. That needs no `<video>` element, so window
   visibility doesn't matter. `ImageCapture` isn't available in Electron 45's renderer.
   The window passes the raw pixels to the main process over IPC, one at a time. They are
-  analysed in memory and dropped. A test fails the build if code that writes, encodes
-  or exports images appears.
+  analysed in memory. Only the incident photo module may encode and save images.
 - **Locking:**
   - macOS: `SACLockScreenImmediate` (private `login.framework`, via koffi), verified
     with `CGSSessionScreenIsLocked`, with a `pmset displaysleepnow` fallback.

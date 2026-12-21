@@ -57,6 +57,18 @@ export function createMacOS({ idleSeconds, notify, log = console }) {
     idleSeconds,
     notify,
 
+    hasInputAccess() {
+      return cg.func('bool CGPreflightListenEventAccess()')();
+    },
+
+    requestInputAccess() {
+      return cg.func('bool CGRequestListenEventAccess()')();
+    },
+
+    requestScreenAccess() {
+      return cg.func('bool CGRequestScreenCaptureAccess()')();
+    },
+
     isLocked() {
       const session = CGSessionCopyCurrentDictionary();
       if (!session) return null; // not inside a GUI login session

@@ -87,6 +87,10 @@ export const EXTRA_DEFAULTS = Object.freeze({
   matchThreshold: 0.363,
   detectionScore: 0.8,
   cameraDeviceId: '',
+  antiGari: Object.freeze({
+    enabled: false, words: Object.freeze([]), spaces: true, punctuation: true,
+    repeats: true, layout: true, finglish: false, typo: false,
+  }),
   usbGuard: false, // lock when an untrusted USB device is plugged in
   usbPhoto: false, // ...and take an intruder photo (needs usbGuard)
 });
@@ -95,6 +99,15 @@ export const SETTINGS_DEFAULTS = Object.freeze({ ...DEFAULT_SETTINGS, ...EXTRA_D
 
 export function validateAll(s) {
   validateSettings(s);
+  const a = s.antiGari;
+  const defaults = EXTRA_DEFAULTS.antiGari;
+  if (!a || Object.keys(a).some(k => !Object.hasOwn(defaults, k)) ||
+      Object.keys(defaults).some(k => k !== 'words' && typeof a[k] !== 'boolean') ||
+      !Array.isArray(a.words) || a.words.length > 32 || (a.enabled && !a.words.length) ||
+      a.words.some(w => typeof w !== 'string' || w.length > 64 ||
+        !/[\p{L}\p{N}]/u.test(w.replaceAll('ـ', '')) || /[\p{Cc}]/u.test(w))) {
+    throw new Error('Anti Gari needs up to 32 keywords, each with a letter or number and at most 64 characters.');
+  }
   for (const k of ['matchThreshold', 'detectionScore']) {
     if (typeof s[k] !== 'number' || !(s[k] > 0 && s[k] < 1)) throw new Error(`${k} must be between 0 and 1`);
   }

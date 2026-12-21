@@ -63,7 +63,37 @@
     for (const k of NUMERIC) form.elements[k].value = settings[k];
   }
 
+  const antiOptions = ['enabled', 'spaces', 'punctuation', 'repeats', 'layout', 'finglish', 'typo'];
+  let loadedAnti = null;
+  function renderAnti(state) {
+    if (state.platform !== 'darwin') return;
+    $('anti').hidden = false;
+    const cfg = state.settings.antiGari;
+    if (!cfg) {
+      loadedAnti = null;
+      $('anti-words').value = '';
+      return;
+    }
+    const missing = state.captureAccess.map(k => k === 'screen' ? 'Screen Recording' : 'Camera');
+    $('anti-status').textContent = state.antiGariStatus +
+      (missing.length ? ' · Permissions needed: ' + missing.join(', ') : '');
+    if (loadedAnti === JSON.stringify(cfg)) return;
+    loadedAnti = JSON.stringify(cfg);
+    $('anti-words').value = cfg.words.join('\n');
+    for (const key of antiOptions) $('anti-' + key).checked = cfg[key];
+  }
+
+  $('anti-save').addEventListener('click', () => busy($('anti-save'), async () => {
+    const words = $('anti-words').value.split(/\r?\n/).map(w => w.trim()).filter(Boolean);
+    const antiGari = { words: [...new Set(words)] };
+    for (const key of antiOptions) antiGari[key] = $('anti-' + key).checked;
+    const result = await api.saveSettings({ antiGari });
+    show($('anti-result'), result.error || (antiGari.enabled
+      ? 'Saved. Check the status above for Armed.' : 'Disabled.'), result.error ? 'bad' : 'good');
+  }));
+
   function render(state) {
+    renderAnti(state);
     current = state;
     $('status').textContent = state.status;
     const auth = state.auth || { unlocked: true };
@@ -210,7 +240,7 @@
       return li;
     })) : [empty('No USB locks yet.')]));
 
-    $('photo-count').textContent = `${u.photoCount} photo(s) stored (newest 50 kept): ${u.photosDir}`;
+    $('photo-count').textContent = `${u.photoCount} image(s) stored (newest 50 kept): ${u.photosDir}`;
     $('photos-delete').disabled = u.photoCount === 0;
   }
 

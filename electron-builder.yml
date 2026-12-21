@@ -45,11 +45,13 @@ mac:
     # Touch ID / login-password helper for protected settings (scripts/build-auth.mjs)
     - from: build/native/paseboon-auth
       to: paseboon-auth
+    - from: build/native/anti-gari
+      to: anti-gari
   extendInfo:
     LSUIElement: true
     NSCameraUsageDescription: >-
       Paseboon JS briefly turns on the camera to check that you are still at
-      your computer, and locks the screen when you are not. Images never leave memory.
+      your computer, and locks the screen when you are not. Optional security features save incident photos locally.
   files:
     - package.json
     - src/**/*

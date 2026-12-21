@@ -2,6 +2,26 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Each release is a git tag `vX.Y.Z`.
 
+## [0.3.0] - 2026-12-21
+
+### Added
+- **Anti Gari for macOS** locks your Mac when you type a configured keyword
+  in another app. Enable it in Settings and enter up to 32 keywords, one per line.
+- Persian and Arabic letter normalization, spacing and punctuation options,
+  repeated letters, Persian/US keyboard swaps, and optional Finglish and typo matching.
+- Each match attempts one camera photo and one primary-display screenshot.
+  The lock waits up to 2.5 seconds for capture. Security images share a local
+  limit of 50 files. Screenshots may contain sensitive information.
+- A menu-bar dot indicates that Anti Gari is armed. An exclamation mark
+  indicates that it is enabled but not armed. Open the menu for details.
+
+### Setup
+- Anti Gari is off by default. Allow Input Monitoring for detection and
+  Camera and Screen Recording for images. Use only with everyone's consent.
+  The helper keeps no typing history. Pausing face checks leaves Anti Gari active.
+- For local development, build the helpers with `npm run build:auth`, then use
+  `npm run start:mac` to launch through macOS.
+
 ## [0.2.0] - 2026-11-12
 
 ### Added

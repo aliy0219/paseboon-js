@@ -2,8 +2,7 @@
  * Intruder photos: the ONLY module allowed to encode or write an image (a test
  * enforces that).
  *
- * Taken only when an UNTRUSTED USB device is connected and the photo toggle is
- * on. Kept on this computer only: <userData>/intruder_photos (0700), files
+ * Used by USB guard, authentication lockout and Anti Gari. Kept on this computer only: <userData>/intruder_photos (0700), files
  * 0600, newest MAX_PHOTOS kept, never uploaded (the app blocks all network).
  *
  * PHOTO_TIMING is the single switch for the order:
@@ -172,4 +171,22 @@ export async function takePhoto({ deviceKeys, dir, grab, encode = encodeJpeg, no
   const removed = await enforceRetention(dir);
   log.warn(`intruder photo saved: ${path.basename(file)}${removed ? ` (${removed} old photo(s) removed)` : ''}`);
   return file;
+}
+
+/** One primary-display image, using the same private store and retention as the camera. */
+export async function takeScreenshot({ dir, now, log }) {
+  const { desktopCapturer, screen, systemPreferences } = await import('electron');
+  if (systemPreferences.getMediaAccessStatus('screen') !== 'granted') throw new Error('Screen Recording required');
+  const { id, size } = screen.getPrimaryDisplay();
+  const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: size });
+  const image = sources.find(s => s.display_id === String(id))?.thumbnail;
+  if (!image || image.isEmpty()) throw new Error('Primary display unavailable');
+  return takePhoto({
+    deviceKeys: ['anti-gari-screen'], dir, now, log, grab: () => image,
+    encode: frame => {
+      const bytes = frame.toJPEG(JPEG_QUALITY);
+      if (!bytes.length) throw new Error('Empty screenshot');
+      return bytes;
+    },
+  });
 }

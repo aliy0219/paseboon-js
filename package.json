@@ -1,7 +1,7 @@
 {
   "name": "paseboon-js",
   "productName": "Paseboon JS",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Locks your computer when you walk away, and when someone else sits down.",
   "license": "MIT",
   "private": true,
@@ -16,6 +16,7 @@
   },
   "scripts": {
     "start": "electron .",
+    "start:mac": "open -n \"$PWD/node_modules/electron/dist/Electron.app\" --args \"$PWD\"",
     "test": "node --test test/",
     "models": "node scripts/fetch-models.mjs",
     "build:auth": "node scripts/build-auth.mjs",
