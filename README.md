@@ -45,8 +45,8 @@ For development on macOS, run `npm run build:auth` and then `npm run start:mac`.
 This launches Electron through macOS so Input Monitoring is associated with
 the app. Quit the previous instance first. The packaged app includes both helpers.
 In Settings → Anti Gari, enter up to 32 keywords, one per line, enable the
-guard and save. Allow Input Monitoring, Camera and Screen Recording under
-System Settings → Privacy & Security. Restart if macOS asks, then save again
+guard and save. Allow Input Monitoring under System Settings → Privacy & Security.
+Camera permission is needed for photos and Screen Recording for screenshots. Restart if macOS asks, then save again
 and check for **Armed**. Use only with the consent of everyone using the Mac.
 
 - Matches as soon as the keyword appears, including inside longer words.
@@ -60,9 +60,10 @@ and check for **Armed**. Use only with the consent of everyone using the Mac.
   partial matches on clicks, shortcuts, editing keys, app changes or a gap
   over five seconds. Paste and composed input may not produce matching events.
   Configured words are stored in the private settings file. No keystroke log.
-- A match requests one primary-display screenshot and one camera photo in
-  parallel. The lock waits at most 2.5 seconds for capture. Missing permissions,
-  a busy camera or a slow display can leave an incomplete pair. Screenshots
+- By default a match locks immediately. Choose a main-display screenshot,
+  a camera photo, or both independently. Both options start unchecked, including
+  on upgrade. Selected captures run in parallel and delay locking by at most
+  2.5 seconds. Capture failure never cancels the lock. Screenshots
   may contain sensitive text. Settings → Security images opens or clears the
   shared local folder (newest 50 JPEGs across all guards).
 - Anti Gari has its own menu-bar indicator and runs independently of face

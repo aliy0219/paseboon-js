@@ -75,9 +75,13 @@
   <section id="anti" hidden>
     <h2>Anti Gari</h2>
     <p id="anti-status" class="status" aria-live="polite"></p>
-    <p class="muted">Monitor typing in other apps. On a match, take one primary-screen screenshot and one camera photo, then request a lock after waiting up to 2.5 seconds even if capture fails. Images stay on this Mac under Security images.</p>
-    <p class="muted small">Requires Input Monitoring, Camera and Screen Recording in System Settings → Privacy &amp; Security. Use only with everyone’s consent. Pausing face checks leaves Anti Gari on.</p>
+    <p class="muted">Lock this Mac when a keyword is typed in another app. Leave both capture options unchecked to lock immediately without saving images.</p>
+    <p class="muted small">Allow Input Monitoring in System Settings → Privacy &amp; Security. Use only with everyone’s consent. Pausing face checks leaves Anti Gari on.</p>
     <label class="check block"><input type="checkbox" id="anti-enabled"> Enable Anti Gari</label>
+    <h3>On a keyword match</h3>
+    <label class="check block"><input type="checkbox" id="anti-screen"> Take a screenshot of the main display</label>
+    <label class="check block"><input type="checkbox" id="anti-camera"> Take a camera photo</label>
+    <p class="muted small">Selected images stay on this Mac under Security images. The lock waits up to 2.5 seconds for capture and still runs if capture fails.</p>
     <label for="anti-words">Keywords, one per line</label>
     <textarea id="anti-words" rows="4" dir="auto" placeholder="شیرینی" spellcheck="false" autocomplete="off"></textarea>
     <p class="muted small">Matches inside longer words. Persian and Arabic letter variants, half-spaces and vowel marks are handled automatically.</p>

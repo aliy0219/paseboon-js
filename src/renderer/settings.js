@@ -63,7 +63,7 @@
     for (const k of NUMERIC) form.elements[k].value = settings[k];
   }
 
-  const antiOptions = ['enabled', 'spaces', 'punctuation', 'repeats', 'layout', 'finglish', 'typo'];
+  const antiOptions = ['enabled', 'screen', 'camera', 'spaces', 'punctuation', 'repeats', 'layout', 'finglish', 'typo'];
   let loadedAnti = null;
   function renderAnti(state) {
     if (state.platform !== 'darwin') return;

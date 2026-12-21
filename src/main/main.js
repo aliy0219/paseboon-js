@@ -129,8 +129,8 @@ function publicState() {
     paused: Boolean(state.agent?.paused),
     settings: gate?.unlocked ? state.settings : { ...state.settings, antiGari: undefined },
     antiGariStatus: antiGari.status,
-    captureAccess: process.platform === 'darwin'
-      ? ['camera', 'screen'].filter(k => systemPreferences.getMediaAccessStatus(k) !== 'granted') : [],
+    captureAccess: process.platform === 'darwin' && state.settings.antiGari.enabled
+      ? ['camera', 'screen'].filter(k => state.settings.antiGari[k] && systemPreferences.getMediaAccessStatus(k) !== 'granted') : [],
     defaults: SETTINGS_DEFAULTS,
     warnings: state.warnings,
     enrolled: state.templates ? state.templates.length : 0,
@@ -403,9 +403,10 @@ const antiGari = new AntiGari({
       log.info('Anti Gari: skipped because the screen is locked');
       return;
     }
-    log.info('Anti Gari: match, requesting captures and lock');
+    log.info('Anti Gari: keyword matched');
     const now = new Date();
     await captureAndLock({
+      options: state.settings.antiGari,
       timeout: photos.PRE_LOCK_MAX_SECONDS * 1000,
       camera: () => {
         if (systemPreferences.getMediaAccessStatus('camera') !== 'granted') throw new Error('Camera permission required');
@@ -416,8 +417,7 @@ const antiGari = new AntiGari({
         await state.agent.lock();
         state.agent.policy.lockAttempted(performance.now() / 1000);
       },
-      report: async ([camera, screen]) => {
-        const failed = [camera, screen].map((r, i) => r.status === 'rejected' ? ['camera', 'screen'][i] : null).filter(Boolean);
+      report: async (failed) => {
         if (failed.length) notify('Anti Gari could not capture: ' + failed.join(', '));
         await refreshPhotoCount();
         broadcast();
@@ -704,8 +704,8 @@ function installIpc() {
       if (saved.antiGari.enabled && !state.pythonAppFound) {
         try {
           if (!state.platform.hasInputAccess()) state.platform.requestInputAccess();
-          await ensureCameraPermission();
-          if (systemPreferences.getMediaAccessStatus('screen') === 'not-determined') {
+          if (saved.antiGari.camera) await ensureCameraPermission();
+          if (saved.antiGari.screen && systemPreferences.getMediaAccessStatus('screen') === 'not-determined') {
             state.platform.requestScreenAccess();
           }
         } catch { notify('Check Anti Gari capture permissions in System Settings.'); }

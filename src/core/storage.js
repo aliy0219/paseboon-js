@@ -88,7 +88,7 @@ export const EXTRA_DEFAULTS = Object.freeze({
   detectionScore: 0.8,
   cameraDeviceId: '',
   antiGari: Object.freeze({
-    enabled: false, words: Object.freeze([]), spaces: true, punctuation: true,
+    enabled: false, camera: false, screen: false, words: Object.freeze([]), spaces: true, punctuation: true,
     repeats: true, layout: true, finglish: false, typo: false,
   }),
   usbGuard: false, // lock when an untrusted USB device is plugged in
@@ -136,6 +136,10 @@ export async function loadSettings(file) {
     const known = Object.fromEntries(Object.keys(SETTINGS_DEFAULTS)
       .filter((k) => k in parsed).map((k) => [k, parsed[k]]));
     const merged = { ...SETTINGS_DEFAULTS, ...known };
+    // Pre-release configurations had no independent capture choices.
+    if (known.antiGari && typeof known.antiGari === 'object' && !Array.isArray(known.antiGari)) {
+      merged.antiGari = { camera: false, screen: false, ...known.antiGari };
+    }
     validateAll(merged);
     return { settings: merged, warning: null };
   } catch (err) {

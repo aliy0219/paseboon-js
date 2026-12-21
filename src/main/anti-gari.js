@@ -54,14 +54,18 @@ export class AntiGari {
   }
 }
 
-export async function captureAndLock({ camera, screen, lock, timeout, report }) {
+export async function captureAndLock({ options, camera, screen, lock, timeout, report }) {
+  const sources = { camera, screen };
+  const selected = Object.keys(sources).filter(key => options[key] === true);
+  if (!selected.length) return lock();
+
   let timer;
-  const captures = Promise.allSettled([camera, screen].map(fn => Promise.resolve().then(fn)));
+  const captures = Promise.allSettled(selected.map(key => Promise.resolve().then(sources[key])));
   try {
     await Promise.race([captures, new Promise(resolve => { timer = setTimeout(resolve, timeout); })]);
   } finally {
     clearTimeout(timer);
-    void captures.then(report);
+    void captures.then(results => report(selected.filter((_, i) => results[i].status === 'rejected')));
     await lock();
   }
 }

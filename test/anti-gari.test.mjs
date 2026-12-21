@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
-import { SETTINGS_DEFAULTS, validateAll } from '../src/core/storage.js';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { SETTINGS_DEFAULTS, validateAll, loadSettings, saveSettings } from '../src/core/storage.js';
 import { captureAndLock } from '../src/main/anti-gari.js';
 
 const defaults = SETTINGS_DEFAULTS.antiGari;
@@ -39,10 +42,11 @@ test('native matching without permission prompts or keyboard access', { skip: pr
 test('one camera image and one screen image before one lock, even on failure', async () => {
   const calls = [];
   await captureAndLock({
+    options: { camera: true, screen: true },
     camera() { calls.push('camera'); throw new Error('denied'); },
     screen() { calls.push('screen'); },
     lock() { calls.push('lock'); },
-    report(results) { assert.deepEqual(results.map(r => r.status), ['rejected', 'fulfilled']); },
+    report(failed) { assert.deepEqual(failed, ['camera']); },
     timeout: 100,
   });
   assert.deepEqual(calls, ['camera', 'screen', 'lock']);
@@ -51,7 +55,49 @@ test('one camera image and one screen image before one lock, even on failure', a
 test('an unresponsive camera cannot prevent lock', async () => {
   let locks = 0;
   await captureAndLock({
+    options: { camera: true, screen: false },
     camera: () => new Promise(() => {}), screen() {}, lock() { locks++; }, timeout: 5, report() {},
   });
   assert.equal(locks, 1);
 });
+
+test('older settings keep keywords and start with both captures off', async t => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'anti-gari-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'settings.json');
+  const { camera, screen, ...legacy } = defaults;
+  assert.equal(camera, false);
+  assert.equal(screen, false);
+  const old = { ...legacy, enabled: true, words: ['شیرینی'] };
+  await writeFile(file, JSON.stringify({ antiGari: old }));
+  const loaded = await loadSettings(file);
+  assert.equal(loaded.warning, null);
+  assert.deepEqual(loaded.settings.antiGari, { ...old, camera: false, screen: false });
+  for (const key of ['screen', 'camera']) {
+    const antiGari = { ...loaded.settings.antiGari, [key]: true };
+    await saveSettings(file, { antiGari });
+    assert.deepEqual((await loadSettings(file)).settings.antiGari, antiGari);
+    assert.throws(() => validateAll({ ...SETTINGS_DEFAULTS, antiGari: { ...antiGari, [key]: 'yes' } }));
+  }
+});
+
+for (const camera of [false, true]) {
+  for (const screen of [false, true]) {
+    test(`one lock with camera=${camera}, screen=${screen}`, async () => {
+      const calls = [];
+      let failures;
+      const response = captureAndLock({
+        options: { camera, screen },
+        camera() { calls.push('camera'); },
+        screen() { calls.push('screen'); throw new Error('denied'); },
+        lock() { calls.push('lock'); },
+        timeout: 100,
+        report(failed) { failures = failed; },
+      });
+      if (!camera && !screen) assert.deepEqual(calls, ['lock']);
+      await response;
+      assert.deepEqual(calls, [...(camera ? ['camera'] : []), ...(screen ? ['screen'] : []), 'lock']);
+      assert.deepEqual(failures, screen ? ['screen'] : camera ? [] : undefined);
+    });
+  }
+}

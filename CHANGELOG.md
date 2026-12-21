@@ -9,7 +9,8 @@ Versions follow [Semantic Versioning](https://semver.org/). Each release is a gi
   in another app. Enable it in Settings and enter up to 32 keywords, one per line.
 - Persian and Arabic letter normalization, spacing and punctuation options,
   repeated letters, Persian/US keyboard swaps, and optional Finglish and typo matching.
-- Each match attempts one camera photo and one primary-display screenshot.
+- Choose a camera photo, a main-display screenshot, both, or neither per match.
+  Both options default to off. With neither selected the Mac locks immediately.
   The lock waits up to 2.5 seconds for capture. Security images share a local
   limit of 50 files. Screenshots may contain sensitive information.
 - A menu-bar dot indicates that Anti Gari is armed. An exclamation mark
@@ -17,7 +18,7 @@ Versions follow [Semantic Versioning](https://semver.org/). Each release is a gi
 
 ### Setup
 - Anti Gari is off by default. Allow Input Monitoring for detection and
-  Camera and Screen Recording for images. Use only with everyone's consent.
+  Camera for photos or Screen Recording for screenshots. Use only with everyone's consent.
   The helper keeps no typing history. Pausing face checks leaves Anti Gari active.
 - For local development, build the helpers with `npm run build:auth`, then use
   `npm run start:mac` to launch through macOS.
